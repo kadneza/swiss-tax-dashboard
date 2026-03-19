@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swiss Tax Dashboard 2025</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f5f7;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+    header .subtitle { font-size: 0.8rem; color: #9ca3af; margin-top: 2px; }
+    header .flag { font-size: 1.8rem; }
+
+    .main { max-width: 1400px; margin: 0 auto; padding: 24px 20px; }
+
+    /* Income control */
+    .income-panel {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px 28px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .income-panel label { font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+    .income-panel .slider-wrap { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 12px; }
+    #income-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(to right, #e63946 0%, #e63946 var(--pct, 30%), #dde1e7 var(--pct, 30%));
+      outline: none;
+      cursor: pointer;
+    }
+    #income-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: #e63946;
+      box-shadow: 0 2px 6px rgba(230,57,70,0.4);
+      cursor: pointer;
+    }
+    .income-display {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #e63946;
+      min-width: 160px;
+      text-align: right;
+    }
+
+    /* Canton filter */
+    .canton-filter {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    .canton-filter label { font-weight: 600; }
+    #canton-select {
+      padding: 6px 10px;
+      border: 1.5px solid #dde1e7;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: #fff;
+      cursor: pointer;
+      color: #1a1a2e;
+    }
+    .ranking-toggle {
+      display: flex;
+      gap: 4px;
+    }
+    .toggle-btn {
+      padding: 5px 12px;
+      border: 1.5px solid #dde1e7;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      background: #fff;
+      color: #555;
+      transition: all 0.15s;
+    }
+    .toggle-btn.active {
+      background: #1a1a2e;
+      color: #fff;
+      border-color: #1a1a2e;
+    }
+
+    /* Charts grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 900px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+    .card-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .chart-area { width: 100%; }
+
+    /* Curve card spans full width */
+    .card.full { grid-column: 1 / -1; }
+
+    /* Curve commune list */
+    .curve-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .selected-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .tag {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    .tag .remove { cursor: pointer; opacity: 0.7; font-size: 1rem; line-height: 1; }
+    .tag .remove:hover { opacity: 1; }
+
+    .search-wrap { position: relative; }
+    #commune-search {
+      padding: 6px 12px;
+      border: 1.5px solid #dde1e7;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      width: 220px;
+      outline: none;
+    }
+    #commune-search:focus { border-color: #e63946; }
+    #search-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      width: 280px;
+      background: #fff;
+      border: 1.5px solid #dde1e7;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      z-index: 100;
+      max-height: 220px;
+      overflow-y: auto;
+      display: none;
+    }
+    .dropdown-item {
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .dropdown-item:hover { background: #f4f5f7; }
+    .dropdown-item .canton-badge {
+      font-size: 0.72rem;
+      color: #888;
+      font-weight: 600;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 14px 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      flex: 1;
+      min-width: 160px;
+    }
+    .stat-label { font-size: 0.75rem; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 1.4rem; font-weight: 700; margin-top: 2px; }
+    .stat-sub { font-size: 0.78rem; color: #888; margin-top: 1px; }
+    .stat-card.green .stat-value { color: #10b981; }
+    .stat-card.red .stat-value { color: #e63946; }
+    .stat-card.blue .stat-value { color: #3b82f6; }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.78rem;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="flag">🇨🇭</span>
+  <div>
+    <h1>Swiss Tax Dashboard 2025</h1>
+    <div class="subtitle">Income tax · Unmarried, no children · Protestant · Source: ESTV</div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Income Slider -->
+  <div class="income-panel">
+    <label>Annual Income</label>
+    <div class="slider-wrap">
+      <input type="range" id="income-slider" min="0" max="26" step="1" value="6" />
+    </div>
+    <div class="income-display" id="income-display">CHF 100,000</div>
+    <div class="canton-filter">
+      <label>Canton</label>
+      <select id="canton-select">
+        <option value="ALL">All Switzerland</option>
+      </select>
+    </div>
+    <div class="ranking-toggle">
+      <button class="toggle-btn active" id="btn-cheapest">Cheapest</button>
+      <button class="toggle-btn" id="btn-expensive">Most expensive</button>
+    </div>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-card green">
+      <div class="stat-label">Cheapest commune</div>
+      <div class="stat-value" id="stat-cheapest-name">—</div>
+      <div class="stat-sub" id="stat-cheapest-val">—</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Most expensive commune</div>
+      <div class="stat-value" id="stat-expensive-name">—</div>
+      <div class="stat-sub" id="stat-expensive-val">—</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Switzerland median</div>
+      <div class="stat-value" id="stat-median">—</div>
+      <div class="stat-sub" id="stat-median-rate">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Communes shown</div>
+      <div class="stat-value" id="stat-count">—</div>
+      <div class="stat-sub" id="stat-canton-label">All cantons</div>
+    </div>
+  </div>
+
+  <!-- Ranking + Placeholder grid -->
+  <div class="charts-grid">
+
+    <!-- Ranking chart -->
+    <div class="card">
+      <div class="card-controls">
+        <div class="card-title">Commune Ranking</div>
+      </div>
+      <div id="ranking-chart" class="chart-area"></div>
+    </div>
+
+    <!-- Effective rate chart (top 20 by effective %) -->
+    <div class="card">
+      <div class="card-controls">
+        <div class="card-title">Effective Tax Rate (%)</div>
+      </div>
+      <div id="rate-chart" class="chart-area"></div>
+    </div>
+
+    <!-- Tax Rate Curve -->
+    <div class="card full">
+      <div class="curve-controls">
+        <div class="card-title" style="white-space:nowrap">Tax Rate Curve</div>
+        <div class="selected-tags" id="selected-tags"></div>
+        <div class="search-wrap">
+          <input type="text" id="commune-search" placeholder="Add commune…" autocomplete="off" />
+          <div id="search-dropdown"></div>
+        </div>
+        <button class="toggle-btn" id="btn-clear-curve" style="white-space:nowrap">Clear all</button>
+      </div>
+      <div id="curve-chart" class="chart-area"></div>
+    </div>
+
+  </div>
+</div>
+
+<footer>Data: ESTV Swiss Federal Tax Administration · 2025 · Unmarried, no children, Protestant</footer>
+
+<script>
+// ── Load data ──────────────────────────────────────────────────────────────
+let TAX = null;
+let INCOME_LEVELS = [];
+let COMMUNES = {}; // bfsId → {canton, name, taxes[], rates[]}
+
+const CURVE_COLORS = [
+  '#e63946','#3b82f6','#10b981','#f59e0b','#8b5cf6',
+  '#ec4899','#14b8a6','#f97316','#6366f1','#84cc16'
+];
+let curveSelected = []; // [{bfsId, name, canton}]
+
+// Preset interesting communes for tax rate curve
+const PRESETS = [
+  { search: 'Wollerau' },   // Zug area, very cheap
+  { search: 'Zug' },
+  { search: 'Zürich' },
+  { search: 'Genève' },
+];
+
+// State
+let currentIncomeIdx = 6; // index into INCOME_LEVELS (100k default)
+let currentCanton = 'ALL';
+let showCheapest = true;
+
+function fmt(n) {
+  return 'CHF ' + Math.round(n).toLocaleString('de-CH');
+}
+function fmtRate(r) {
+  return r.toFixed(2) + '%';
+}
+
+// ── Bootstrap ───────────────────────────────────────────────────────────────
+fetch('data/tax_data.json')
+  .then(r => r.json())
+  .then(data => {
+    TAX = data;
+    INCOME_LEVELS = data.metadata.income_levels;
+    COMMUNES = data.communes;
+
+    // Populate canton select
+    const cantons = [...new Set(Object.values(COMMUNES).map(c => c.canton))].sort();
+    const sel = document.getElementById('canton-select');
+    cantons.forEach(ct => {
+      const opt = document.createElement('option');
+      opt.value = ct;
+      opt.textContent = ct;
+      sel.appendChild(opt);
+    });
+
+    // Init slider
+    initSlider();
+
+    // Resolve presets for curve
+    resolvePresets();
+
+    // Initial render
+    render();
+  });
+
+// ── Slider ──────────────────────────────────────────────────────────────────
+function initSlider() {
+  const slider = document.getElementById('income-slider');
+  slider.max = INCOME_LEVELS.length - 1;
+  slider.value = currentIncomeIdx;
+  updateSliderUI();
+
+  slider.addEventListener('input', () => {
+    currentIncomeIdx = +slider.value;
+    updateSliderUI();
+    render();
+  });
+}
+
+function updateSliderUI() {
+  const pct = (currentIncomeIdx / (INCOME_LEVELS.length - 1)) * 100;
+  const slider = document.getElementById('income-slider');
+  slider.style.setProperty('--pct', pct + '%');
+  document.getElementById('income-display').textContent =
+    'CHF ' + INCOME_LEVELS[currentIncomeIdx].toLocaleString('de-CH');
+}
+
+// ── Canton select ────────────────────────────────────────────────────────────
+document.getElementById('canton-select').addEventListener('change', e => {
+  currentCanton = e.target.value;
+  render();
+});
+
+// ── Toggle cheapest/expensive ────────────────────────────────────────────────
+document.getElementById('btn-cheapest').addEventListener('click', () => {
+  showCheapest = true;
+  document.getElementById('btn-cheapest').classList.add('active');
+  document.getElementById('btn-expensive').classList.remove('active');
+  render();
+});
+document.getElementById('btn-expensive').addEventListener('click', () => {
+  showCheapest = false;
+  document.getElementById('btn-expensive').classList.add('active');
+  document.getElementById('btn-cheapest').classList.remove('active');
+  render();
+});
+
+// ── Filter communes ──────────────────────────────────────────────────────────
+function getFiltered() {
+  return Object.entries(COMMUNES)
+    .filter(([, c]) => currentCanton === 'ALL' || c.canton === currentCanton)
+    .map(([bfsId, c]) => ({
+      bfsId,
+      canton: c.canton,
+      name: c.name,
+      tax: c.taxes[currentIncomeIdx],
+      rate: c.rates[currentIncomeIdx],
+    }));
+}
+
+function median(arr) {
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+// ── Main render ──────────────────────────────────────────────────────────────
+function render() {
+  const all = getFiltered();
+  const sorted = [...all].sort((a, b) => a.tax - b.tax);
+  const top20 = showCheapest ? sorted.slice(0, 20) : sorted.slice(-20).reverse();
+
+  renderStats(sorted, all.length);
+  renderRankingChart(top20);
+  renderRateChart(top20);
+  renderCurveChart();
+}
+
+// ── Stats ────────────────────────────────────────────────────────────────────
+function renderStats(sorted, count) {
+  const income = INCOME_LEVELS[currentIncomeIdx];
+  const cheapest = sorted[0];
+  const expensive = sorted[sorted.length - 1];
+  const med = median(sorted.map(c => c.tax));
+  const medRate = (med / income * 100).toFixed(2);
+
+  document.getElementById('stat-cheapest-name').textContent = cheapest.name + ' (' + cheapest.canton + ')';
+  document.getElementById('stat-cheapest-val').textContent = fmt(cheapest.tax) + ' · ' + fmtRate(cheapest.rate);
+  document.getElementById('stat-expensive-name').textContent = expensive.name + ' (' + expensive.canton + ')';
+  document.getElementById('stat-expensive-val').textContent = fmt(expensive.tax) + ' · ' + fmtRate(expensive.rate);
+  document.getElementById('stat-median').textContent = fmt(med);
+  document.getElementById('stat-median-rate').textContent = fmtRate(+medRate) + ' effective rate';
+  document.getElementById('stat-count').textContent = count.toLocaleString();
+  document.getElementById('stat-canton-label').textContent =
+    currentCanton === 'ALL' ? 'All cantons' : 'Canton ' + currentCanton;
+}
+
+// ── Ranking bar chart ────────────────────────────────────────────────────────
+function renderRankingChart(top20) {
+  const names = top20.map(c => c.name + ' (' + c.canton + ')');
+  const vals  = top20.map(c => c.tax);
+  const rates = top20.map(c => c.rate);
+  const color = showCheapest ? '#10b981' : '#e63946';
+
+  const trace = {
+    type: 'bar',
+    orientation: 'h',
+    x: vals,
+    y: names,
+    marker: { color },
+    customdata: rates,
+    hovertemplate: '<b>%{y}</b><br>Tax: CHF %{x:,.0f}<br>Rate: %{customdata:.2f}%<extra></extra>',
+  };
+
+  const layout = {
+    margin: { l: 160, r: 20, t: 10, b: 40 },
+    height: 460,
+    xaxis: { title: 'Total tax (CHF)', tickformat: ',.0f', automargin: true },
+    yaxis: { autorange: 'reversed', tickfont: { size: 11 } },
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: '#f9fafb',
+    font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+  };
+
+  Plotly.react('ranking-chart', [trace], layout, { responsive: true, displayModeBar: false });
+}
+
+// ── Effective rate chart ─────────────────────────────────────────────────────
+function renderRateChart(top20) {
+  const names = top20.map(c => c.name + ' (' + c.canton + ')');
+  const rates = top20.map(c => c.rate);
+  const color = showCheapest ? '#3b82f6' : '#f59e0b';
+
+  const trace = {
+    type: 'bar',
+    orientation: 'h',
+    x: rates,
+    y: names,
+    marker: { color },
+    hovertemplate: '<b>%{y}</b><br>Effective rate: %{x:.2f}%<extra></extra>',
+  };
+
+  const layout = {
+    margin: { l: 160, r: 20, t: 10, b: 40 },
+    height: 460,
+    xaxis: { title: 'Effective tax rate (%)', ticksuffix: '%', automargin: true },
+    yaxis: { autorange: 'reversed', tickfont: { size: 11 } },
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: '#f9fafb',
+    font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+  };
+
+  Plotly.react('rate-chart', [trace], layout, { responsive: true, displayModeBar: false });
+}
+
+// ── Tax Rate Curve ────────────────────────────────────────────────────────────
+function resolvePresets() {
+  PRESETS.forEach(p => {
+    const match = Object.entries(COMMUNES).find(([, c]) =>
+      c.name.toLowerCase() === p.search.toLowerCase()
+    );
+    if (match && !curveSelected.find(s => s.bfsId === match[0])) {
+      curveSelected.push({ bfsId: match[0], name: match[1].name, canton: match[1].canton });
+    }
+  });
+  renderCurveTags();
+}
+
+function renderCurveChart() {
+  if (!TAX) return;
+
+  const traces = curveSelected.map((sel, i) => {
+    const c = COMMUNES[sel.bfsId];
+    return {
+      type: 'scatter',
+      mode: 'lines+markers',
+      name: sel.name + ' (' + sel.canton + ')',
+      x: INCOME_LEVELS,
+      y: c.rates,
+      line: { color: CURVE_COLORS[i % CURVE_COLORS.length], width: 2.5 },
+      marker: { size: 5 },
+      hovertemplate: '<b>' + sel.name + '</b><br>Income: CHF %{x:,.0f}<br>Rate: %{y:.2f}%<extra></extra>',
+    };
+  });
+
+  // Vertical line for current income
+  const income = INCOME_LEVELS[currentIncomeIdx];
+  const shapes = [{
+    type: 'line',
+    x0: income, x1: income,
+    y0: 0, y1: 1,
+    yref: 'paper',
+    line: { color: '#e63946', width: 1.5, dash: 'dot' },
+  }];
+
+  const layout = {
+    margin: { l: 60, r: 20, t: 10, b: 60 },
+    height: 380,
+    xaxis: {
+      title: 'Annual income (CHF)',
+      type: 'log',
+      tickformat: ',.0f',
+      tickvals: INCOME_LEVELS.filter((_, i) => i % 3 === 0 || i < 6),
+      ticktext: INCOME_LEVELS
+        .filter((_, i) => i % 3 === 0 || i < 6)
+        .map(v => v >= 1000000 ? (v/1000000)+'M' : (v/1000)+'k'),
+    },
+    yaxis: { title: 'Effective tax rate (%)', ticksuffix: '%' },
+    shapes,
+    legend: { orientation: 'h', y: -0.2 },
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: '#f9fafb',
+    font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+  };
+
+  Plotly.react('curve-chart', traces.length ? traces : [], layout, { responsive: true, displayModeBar: false });
+}
+
+// ── Curve tag management ─────────────────────────────────────────────────────
+function renderCurveTags() {
+  const container = document.getElementById('selected-tags');
+  container.innerHTML = '';
+  curveSelected.forEach((sel, i) => {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.style.background = CURVE_COLORS[i % CURVE_COLORS.length];
+    tag.innerHTML = sel.name + ' (' + sel.canton + ') <span class="remove" data-idx="' + i + '">×</span>';
+    container.appendChild(tag);
+  });
+  container.querySelectorAll('.remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      curveSelected.splice(+btn.dataset.idx, 1);
+      renderCurveTags();
+      renderCurveChart();
+    });
+  });
+}
+
+function addToCorve(bfsId) {
+  if (curveSelected.length >= CURVE_COLORS.length) return;
+  if (curveSelected.find(s => s.bfsId === bfsId)) return;
+  const c = COMMUNES[bfsId];
+  curveSelected.push({ bfsId, name: c.name, canton: c.canton });
+  renderCurveTags();
+  renderCurveChart();
+}
+
+document.getElementById('btn-clear-curve').addEventListener('click', () => {
+  curveSelected = [];
+  renderCurveTags();
+  renderCurveChart();
+});
+
+// ── Commune search ────────────────────────────────────────────────────────────
+const searchInput = document.getElementById('commune-search');
+const dropdown = document.getElementById('search-dropdown');
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q || q.length < 2) { dropdown.style.display = 'none'; return; }
+  const results = Object.entries(COMMUNES)
+    .filter(([, c]) => c.name.toLowerCase().includes(q))
+    .slice(0, 12);
+  dropdown.innerHTML = '';
+  results.forEach(([bfsId, c]) => {
+    const item = document.createElement('div');
+    item.className = 'dropdown-item';
+    item.innerHTML = c.name + ' <span class="canton-badge">' + c.canton + '</span>';
+    item.addEventListener('mousedown', () => {
+      addToCorve(bfsId);
+      searchInput.value = '';
+      dropdown.style.display = 'none';
+    });
+    dropdown.appendChild(item);
+  });
+  dropdown.style.display = results.length ? 'block' : 'none';
+});
+
+searchInput.addEventListener('blur', () => {
+  setTimeout(() => { dropdown.style.display = 'none'; }, 150);
+});
+</script>
+</body>
+</html>

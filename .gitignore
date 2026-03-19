@@ -1,0 +1,7 @@
+data/cantons.geojson
+data/ch-combined.json
+data/communes_test.json
+data/communes_test2.json
+__pycache__/
+*.pyc
+.DS_Store
